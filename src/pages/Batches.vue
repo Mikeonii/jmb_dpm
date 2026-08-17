@@ -2,24 +2,14 @@
   <div>
     <div class="d-flex align-center justify-space-between mb-4">
       <h4 class="text-h6 font-weight-bold">DPM Batches</h4>
-      <div class="d-flex ga-2">
-        <v-btn
-          prepend-icon="mdi-plus"
-          variant="flat"
-          color="primary"
-          @click="openTrackDialog"
-        >
-          Track Batch
-        </v-btn>
-        <v-btn
-          prepend-icon="mdi-refresh"
-          variant="tonal"
-          :loading="batchStore.loading"
-          @click="batchStore.fetchBatches()"
-        >
-          Refresh
-        </v-btn>
-      </div>
+      <v-btn
+        prepend-icon="mdi-refresh"
+        variant="tonal"
+        :loading="batchStore.loading"
+        @click="batchStore.fetchBatches()"
+      >
+        Refresh
+      </v-btn>
     </div>
 
     <v-card>
@@ -73,13 +63,6 @@
               size="small"
               @click.stop="router.push(`/batches/${item.id}`)"
             />
-            <v-btn
-              icon="mdi-close-circle-outline"
-              variant="text"
-              size="small"
-              color="error"
-              @click.stop="confirmUntrack(item)"
-            />
           </div>
         </template>
         <template #body.append>
@@ -95,90 +78,20 @@
       </v-data-table>
     </v-card>
 
-    <!-- Track Batch Dialog -->
-    <v-dialog v-model="trackDialog" max-width="600">
-      <v-card>
-        <v-card-title>Add Batch to DPM</v-card-title>
-        <v-card-text>
-          <v-autocomplete
-            v-model="selectedBatchId"
-            :items="batchStore.availableBatches"
-            :loading="loadingAvailable"
-            item-value="id"
-            item-title="batch_description"
-            label="Search batch..."
-            variant="outlined"
-            no-data-text="No untracked batches available"
-            return-object
-          >
-            <template #item="{ item, props: itemProps }">
-              <v-list-item v-bind="itemProps">
-                <template #subtitle>
-                  {{ item.raw.supplier?.name || 'No supplier' }} &bull;
-                  {{ formatDate(item.raw.date_ordered) }} &bull;
-                  {{ formatCurrency(item.raw.capital_amount) }}
-                </template>
-              </v-list-item>
-            </template>
-          </v-autocomplete>
-        </v-card-text>
-        <v-card-actions>
-          <v-spacer />
-          <v-btn variant="text" @click="trackDialog = false">Cancel</v-btn>
-          <v-btn
-            color="primary"
-            variant="flat"
-            :loading="trackLoading"
-            :disabled="!selectedBatchId"
-            @click="handleTrackBatch"
-          >
-            Track
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
-
-    <!-- Untrack Confirm Dialog -->
-    <v-dialog v-model="untrackDialog" max-width="400">
-      <v-card>
-        <v-card-title>Remove Batch from DPM</v-card-title>
-        <v-card-text>
-          Are you sure you want to untrack <strong>{{ untrackTarget?.batch_description }}</strong>?
-          This will remove it from the DPM dashboard. The batch data will not be deleted.
-        </v-card-text>
-        <v-card-actions>
-          <v-spacer />
-          <v-btn variant="text" @click="untrackDialog = false">Cancel</v-btn>
-          <v-btn
-            color="error"
-            variant="flat"
-            :loading="untrackLoading"
-            @click="handleUntrackBatch"
-          >
-            Untrack
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, inject } from 'vue'
+import { computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useBatchStore } from '../store/batch'
 import { formatCurrency, formatDate, getBatchCodeColor } from '../utils/formatters'
 
 const router = useRouter()
 const batchStore = useBatchStore()
-const showSnackbar = inject('snackbar')
 
 const sortedBatches = computed(() => {
-  return [...batchStore.batches].sort((a, b) => {
-    const numA = parseInt(a.batch_description?.replace('DPM', '') || '0')
-    const numB = parseInt(b.batch_description?.replace('DPM', '') || '0')
-    return numA - numB
-  })
+  return [...batchStore.batches].sort((a, b) => a.id - b.id)
 })
 
 const columns = [
@@ -204,57 +117,6 @@ const totals = computed(() => {
   }
 })
 
-// Track batch dialog
-const trackDialog = ref(false)
-const selectedBatchId = ref(null)
-const trackLoading = ref(false)
-const loadingAvailable = ref(false)
-
-async function openTrackDialog() {
-  trackDialog.value = true
-  selectedBatchId.value = null
-  loadingAvailable.value = true
-  await batchStore.fetchAvailableBatches()
-  loadingAvailable.value = false
-}
-
-async function handleTrackBatch() {
-  if (!selectedBatchId.value) return
-  trackLoading.value = true
-  const id = selectedBatchId.value.id || selectedBatchId.value
-  const result = await batchStore.trackBatch(id)
-  trackLoading.value = false
-
-  if (result.success) {
-    showSnackbar('Batch tracked successfully', 'success')
-    trackDialog.value = false
-  } else {
-    showSnackbar(result.message, 'error')
-  }
-}
-
-// Untrack dialog
-const untrackDialog = ref(false)
-const untrackTarget = ref(null)
-const untrackLoading = ref(false)
-
-function confirmUntrack(batch) {
-  untrackTarget.value = batch
-  untrackDialog.value = true
-}
-
-async function handleUntrackBatch() {
-  untrackLoading.value = true
-  const result = await batchStore.untrackBatch(untrackTarget.value.id)
-  untrackLoading.value = false
-
-  if (result.success) {
-    showSnackbar('Batch untracked', 'success')
-    untrackDialog.value = false
-  } else {
-    showSnackbar(result.message, 'error')
-  }
-}
 
 onMounted(() => {
   batchStore.fetchBatches()

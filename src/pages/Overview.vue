@@ -170,6 +170,16 @@
             <v-icon :color="detailConfig.color" class="mr-2" size="20">{{ detailConfig.icon }}</v-icon>
             <span class="text-subtitle-1 font-weight-bold">{{ detailConfig.title }}</span>
             <v-spacer />
+            <v-btn
+              v-if="activeCard === 'inventory'"
+              size="small"
+              variant="text"
+              prepend-icon="mdi-printer"
+              class="mr-2"
+              @click="printInventory"
+            >
+              Print
+            </v-btn>
             <v-btn icon size="small" variant="text" @click="activeCard = null">
               <v-icon>mdi-close</v-icon>
             </v-btn>
@@ -645,6 +655,84 @@ const batchTotals = computed(() => {
     capital: batches.reduce((s, b) => s + (b.capital_amount || 0), 0),
   }
 })
+
+function printInventory() {
+  const rows = inventoryRows.value
+  const totalUnits = rows.reduce((s, r) => s + r.remaining_units, 0)
+  const totalSelling = rows.reduce((s, r) => s + r.total_rem_amount, 0)
+  const totalCost = rows.reduce((s, r) => s + r.rem_qty_x_unit_price, 0)
+  const now = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
+
+  const html = `
+    <html>
+    <head>
+      <title>DPM Inventory - Remaining Stock</title>
+      <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: Arial, sans-serif; padding: 20px; color: #333; }
+        h2 { text-align: center; margin-bottom: 4px; }
+        .subtitle { text-align: center; color: #666; font-size: 12px; margin-bottom: 16px; }
+        table { width: 100%; border-collapse: collapse; font-size: 11px; }
+        th { background: #333; color: #fff; padding: 6px 8px; text-align: left; font-size: 11px; }
+        th.right { text-align: right; }
+        td { padding: 5px 8px; border-bottom: 1px solid #ddd; }
+        td.right { text-align: right; }
+        tr:nth-child(even) { background: #f9f9f9; }
+        .total-row { font-weight: bold; background: #eee !important; border-top: 2px solid #333; }
+        .total-row td { padding: 8px; }
+        @media print {
+          body { padding: 10px; }
+          @page { margin: 10mm; size: landscape; }
+        }
+      </style>
+    </head>
+    <body>
+      <h2>DPM Inventory Items with Remaining Stock</h2>
+      <div class="subtitle">As of ${now} &mdash; ${totalUnits} units remaining</div>
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Batch</th>
+            <th>Item</th>
+            <th class="right">Cost</th>
+            <th class="right">Remaining</th>
+            <th class="right">Value (Selling)</th>
+            <th class="right">Value (Cost)</th>
+            <th>Location</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rows.map((r, i) => `
+            <tr>
+              <td>${i + 1}</td>
+              <td>${r.batch_description}</td>
+              <td>${r.item_name}</td>
+              <td class="right">${Number(r.unit_price).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+              <td class="right">${r.remaining_units}</td>
+              <td class="right">${Number(r.total_rem_amount).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+              <td class="right">${Number(r.rem_qty_x_unit_price).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+              <td>${r.unsold_location || ''}</td>
+            </tr>
+          `).join('')}
+          <tr class="total-row">
+            <td colspan="4">Total</td>
+            <td class="right">${totalUnits}</td>
+            <td class="right">${totalSelling.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+            <td class="right">${totalCost.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+            <td></td>
+          </tr>
+        </tbody>
+      </table>
+    </body>
+    </html>
+  `
+
+  const win = window.open('', '_blank')
+  win.document.write(html)
+  win.document.close()
+  win.onload = () => win.print()
+}
 
 function refresh() {
   activeCard.value = null

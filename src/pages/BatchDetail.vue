@@ -101,11 +101,11 @@
               <!-- Expanded Row: Stock Lots + Payments -->
               <template #expanded-row="{ columns: cols, item }">
                 <td :colspan="cols.length" class="pa-4" style="background: rgba(0,0,0,0.15)">
-                  <div class="text-subtitle-2 font-weight-bold mb-2">Stock Lots</div>
+                  <div class="text-subtitle-2 font-weight-bold mb-2">Stock Batches</div>
                   <v-table density="compact" class="mb-4">
                     <thead>
                       <tr>
-                        <th>Lot ID</th>
+                        <th>Batch ID</th>
                         <th class="text-center">Initial Qty</th>
                         <th class="text-center">Remaining</th>
                         <th class="text-right">Unit Cost</th>
@@ -408,6 +408,7 @@ const batch = computed(() => batchStore.selectedBatch)
 const batchId = computed(() => route.params.id)
 
 const itemHeaders = [
+  { title: 'Item ID', key: 'id', width: 90, align: 'center' },
   { title: 'Item Name', key: 'item_name', width: 200 },
   { title: 'Initial Import', key: 'initial_import', width: 100, align: 'center' },
   { title: 'Sold', key: 'sold_units', width: 70, align: 'center' },
